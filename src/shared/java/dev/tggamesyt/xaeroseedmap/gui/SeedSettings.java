@@ -113,9 +113,7 @@ public final class SeedSettings {
                     config.save();
                 }, () -> server));
         list.add(toggle("terrain", () -> config.terrain, value -> config.terrain = value));
-        list.add(toggle("minimap_terrain", () -> config.minimapTerrain, value -> config.minimapTerrain = value));
         list.add(toggle("structures", () -> config.structures, value -> config.structures = value));
-        list.add(toggle("minimap_structures", () -> config.minimapStructures, value -> config.minimapStructures = value));
         list.add(new CustomSettingEntry<>(() -> false, Component.translatable("gui.xaeroseedmap.distance"), new TooltipInfo("gui.xaeroseedmap.distance.tooltip"),
                 true, () -> config.distance, 1, 16, i -> i * DISTANCE_STEP, blocks -> Component.translatable("gui.xaeroseedmap.blocks", blocks),
                 (before, blocks) -> {

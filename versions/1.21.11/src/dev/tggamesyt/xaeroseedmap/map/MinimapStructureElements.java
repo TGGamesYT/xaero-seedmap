@@ -79,7 +79,7 @@ public final class MinimapStructureElements extends MinimapElementRenderer<Found
 
     @Override
     public boolean shouldRender(MinimapElementRenderLocation location) {
-        return location == MinimapElementRenderLocation.OVER_MINIMAP && SeedConfig.get().minimapStructures;
+        return location == MinimapElementRenderLocation.OVER_MINIMAP && SeedConfig.get().structures;
     }
 
     /** Below waypoints and players. */

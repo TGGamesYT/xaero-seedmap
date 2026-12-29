@@ -23,11 +23,9 @@ public final class SeedConfig {
     private static SeedConfig instance;
 
     public boolean terrain = true;
-    public boolean minimapTerrain = true;
     /** The path of the picture behind the world map, or null. */
     public String background;
     public boolean structures = true;
-    public boolean minimapStructures = true;
     /** How far from the middle of the map, in blocks, terrain is generated exactly. Beyond it stays a preview. */
     public int distance = 2048;
     /** 0 = automatic */

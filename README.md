@@ -43,8 +43,8 @@ It is remembered for each server. If the server's world isn't a normal one, also
 The house on the left of the world map opens the settings. They are also in those of Xaero's World Map, under **Seed Map...**
 
 - **Map Seed** and **World Type**
-- **Terrain** on or off, separately for the world map and the minimap. When it's off, only what you have explored in this world is shown.
-- **Structures** on or off, also for both maps
+- **Terrain** on or off, for both the world map and the minimap. When it's off, only what you have explored in this world is shown.
+- **Structures** on or off, for both maps
 - **Exact Distance:** how far terrain is generated exactly
 - **Background:** a PNG or JPG that covers the whole screen behind the world map. It is seen wherever the map shows nothing: everything unexplored if terrain is off, and otherwise for example around the islands of the End. Choose it with **Browse...**, type its path or drop the file onto the window.
 - **Choose Structures...** opens a list of all kinds of structures

@@ -24,7 +24,7 @@ abstract class SupportXaeroWorldmapMixin {
                                    int insideX, int insideZ, Long seed, MultiTextureRenderTypeRenderer renderer, MultiTextureRenderTypeRenderer noLight,
                                    MinimapRendererHelper helper, VertexConsumer overlay, CallbackInfo info) {
         SeedMap map = SeedMap.get();
-        if (map == null || !SeedConfig.get().minimapTerrain) return;
+        if (map == null || !SeedConfig.get().terrain) return;
         TileLayer layer = map.layer(processor);
         if (layer == null) return;
         Matrix4f matrix = matrices.last().pose();
