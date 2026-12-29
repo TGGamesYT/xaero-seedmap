@@ -3,29 +3,21 @@
   "id": "xaeroseedmap",
   "version": "${version}",
   "name": "Xaero Seed Map",
-  "description": "Shows seed-based biome preview and structures on Xaero's World Map",
+  "description": "Fills the unexplored parts of Xaero's World Map and Minimap with the terrain and structures of the seed",
   "authors": ["tggamesyt"],
-  "contact": {},
   "license": "MIT",
-  "environment": "*",
-  "entrypoints": {
-    "client": [
-      "dev.tggamesyt.xaeroseedmap.client.XaeroSeedMapClient"
-    ],
-    "main": [
-      "dev.tggamesyt.xaeroseedmap.XaeroSeedMap"
-    ]
-  },
+  "environment": "client",
   "mixins": [
-    "xaeroseedmap.mixins.json",
-    {
-      "config": "xaeroseedmap.client.mixins.json",
-      "environment": "client"
-    }
+    "xaeroseedmap.mixins.json"
   ],
+  "entrypoints": {
+    "seedcrackerx": ["dev.tggamesyt.xaeroseedmap.SeedCrackerHook::crackedSeed"]
+  },
   "depends": {
-    "fabricloader": ">=${loader_version}",
-    "fabric": "*",
-    "minecraft": "${minecraft_version}"
+    "minecraft": ">=${min} <${next}",
+    "xaeroworldmap": ">=${worldmap}"
+  },
+  "suggests": {
+    "xaerominimap": "*"
   }
 }

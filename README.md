@@ -1,107 +1,85 @@
-# XaeroSeedMap
+# Xaero Seed Map
 
-A Fabric client-side mod for Minecraft 1.21.8 that overlays **seed-based biome colours** and **structure icons** on [Xaero's World Map](https://modrinth.com/mod/xaeros-world-map).
+A client-only Minecraft mod for Fabric, Forge and NeoForge.
 
----
+Fills the unexplored parts of [Xaero's World Map](https://modrinth.com/mod/xaeros-world-map) and [Minimap](https://modrinth.com/mod/xaeros-minimap) with what the world's seed generates there: terrain as it will look on the map once you have been there, and the structures. Only the client needs it, it works on any server.
+
+One jar works on every supported Minecraft version and mod loader:
+
+| Minecraft | Fabric | Forge | NeoForge |
+|---|---|---|---|
+| 1.20, 1.20.1 | yes | yes | no |
+| 1.20.3 | yes | no | no |
+| 1.20.4, 1.21, 1.21.1 | yes | yes | yes |
+| 1.21.3, 1.21.4, 1.21.5 | yes | yes | yes |
+| 1.21.8, 1.21.10, 1.21.11 | yes | yes | yes |
+| 26.1, 26.1.1 | yes | no | no |
+| 26.1.2, 26.2, 26.3, 26.4, 26.4.1 | yes | yes | yes |
+
+The gaps are where Xaero's World Map has no build, only an old one that works differently, or one that crashes (Forge 1.20.3). Newer versions of Minecraft need an update of this mod, because it uses the world generator directly and that changes often.
 
 ## What it does
 
-- Colours every chunk on the world map based on its biome, even in **unexplored areas**
-- Shows icons for structures (villages, strongholds, temples, etc.) at their exact seed-predicted locations
-- Works across all three dimensions — Overworld, Nether, and End each have distinct colours
-- Fully client-side; works on any server once you know the world seed
+- **Terrain:** unexplored land is generated in the background with Minecraft's own world generator, and drawn with Xaero's own colours, slopes, light and map settings. It looks like explored land because it is made in the same way. Where you have been, you see Xaero's normal map, with everything that was built there.
+- **Steps of detail:** the rough colours of the land far around are made in advance, so moving the map doesn't uncover black. What you look at then gets a better preview made from the biome and height noise. Then come the exact ground and water, then trees, plants and structures. Finished terrain is saved in `xaeroseedmap/` in the game folder, so it only has to be generated once.
+- **Structures:** icons are map elements like waypoints and players: hover over one for its name, right-click it to teleport, create a waypoint or hide that kind. The game's own code lays out each structure before it is shown, so there are no icons where the biome or the ground doesn't allow one. Structures of data packs are shown too. Minecraft generates abandoned camps since 26.3.
+- Works in the Overworld, the Nether, the End and in cave mode.
 
-## How to get the seed
+Trees, kelp and the like can differ in single chunks. Which of two overlapping trees is there depends on the order in which chunks were loaded, so not even two worlds with the same seed are the same there.
 
-Use the `/seed` command (requires OP or a server that allows it). The mod also picks it up automatically from the `/seed` command output in chat.
+## The seed
 
-You can also set it manually:
+In singleplayer the seed is known. On servers there are these ways to set it:
+
+- **Map Seed** in the settings of Xaero's World Map
+- `/setmapseed <seed>`
+- `/seed`, if you are allowed to use it: the mod reads the answer
+- [SeedCrackerX](https://github.com/19MisterX98/SeedcrackerX) (Fabric only): once it has found the seed, the map uses it
+
+It is remembered for each server. If the server's world isn't a normal one, also set the **World Type** under **Seed Map...** in the same settings.
+
+## Settings
+
+The house on the left of the world map opens the settings. They are also in those of Xaero's World Map, under **Seed Map...**
+
+- **Map Seed** and **World Type**
+- **Terrain** on or off, separately for the world map and the minimap. When it's off, only what you have explored in this world is shown.
+- **Structures** on or off, also for both maps
+- **Exact Distance:** how far terrain is generated exactly
+- **Background:** a PNG or JPG that covers the whole screen behind the world map. It is seen wherever the map shows nothing: everything unexplored if terrain is off, and otherwise for example around the islands of the End. Choose it with **Browse...**, type its path or drop the file onto the window.
+- **Choose Structures...** opens a list of all kinds of structures
+
+Mineshafts and nether fossils are hidden at first because there are so many. `/showstructureonmap <structure> <true|false>` does the same as a command.
+
+The number of threads that generate terrain can be set in `config/xaeroseedmap.json`. 0 picks one that leaves enough for the game.
+
+## Needed mods
+
+- [Xaero's World Map](https://modrinth.com/mod/xaeros-world-map) 1.47.0 or newer. For Minecraft 1.21.4 and 1.21.5 it's 1.46.0, for 1.21.3 it's 1.40.6
+- [Xaero's Minimap](https://modrinth.com/mod/xaeros-minimap), only for the minimap
+
+## Build
+
+Needs a Java 25 JDK. One command builds everything:
+
 ```
-/setmapseed <seed>
+./gradlew build
 ```
 
-## Commands
-
-| Command | Description |
-|---|---|
-| `/setmapseed <seed>` | Manually set the world seed |
-| `/showstructureonmap <structure> <true\|false>` | Toggle visibility of a structure type on the map |
-
-Supported structure names: `villages`, `strongholds`, `shipwrecks`, `buried_treasures`, `ocean_monuments`, `pillager_outposts`, `woodland_mansions`, `desert_pyramids`, `jungle_temples`, `swamp_huts`, `igloos`, `ruined_portals`, `bastion_remnants`, `nether_complexes`, `end_cities`, `ancient_cities`, `trail_ruins`, `trial_chambers`, and more.
-
----
+The jar ends up in `build/libs/xaeroseedmap-<mod version>.jar`.
 
 ## How it works
 
-### Biome colours
+- `src/shared` has the code that is the same in every Minecraft version.
+- Each folder in `versions` has only the classes that changed in that version. Everything else comes from the version before.
+- `src/main` has `MixinSelector`, which picks the right version when the game starts.
 
-When the world map is open, the mod samples the biome at every visible chunk using the world's noise generator. Each biome is assigned a colour (grass tint for overworld biomes, custom colours for nether/end biomes). Results are cached per chunk so zooming in and out doesn't re-generate everything.
+The build compiles the whole mod once for each version, in a package of its own, and puts all of them into one jar.
 
-If the [cubiomes](#native-library-cubiomes) native library is present, biome sampling is done entirely in C for significantly better performance.
+## Try it
 
-### Structure locations
+`./gradlew runClient` starts the newest version with the mod, on Fabric. In IntelliJ, the button is called "Minecraft 26.4.1" and appears after loading the Gradle project. For an older one, use for example `./gradlew :1.21.11:runClient`. To try Forge or NeoForge, put the built jar in the `mods` folder of a normal install.
 
-The mod uses the same seed-based math that Minecraft uses to place structures — iterating the placement grid for each structure type and checking whether the biome at that location actually allows the structure to generate. This eliminates the vast majority of false positives.
+## License
 
-With cubiomes, the biome check is done by the native library, which replicates Minecraft's logic with high accuracy.
-
-### Rendering
-
-The biome texture and structure icon overlay are rendered as screen-space layers on top of Xaero's World Map framebuffer using a custom GLSL shader. Structure icons come from a sprite sheet (`structures.png`) and are always drawn at a fixed screen size regardless of zoom level.
-
----
-
-## Dependencies
-
-- [Xaero's World Map](https://modrinth.com/mod/xaeros-world-map)
-- [Fabric API](https://modrinth.com/mod/fabric-api)
-
----
-
-## Native library (cubiomes)
-
-The mod optionally uses [cubiomes](https://github.com/Cubitect/cubiomes) — a C library that replicates Minecraft's world generation — for faster and more accurate biome sampling and structure finding.
-
-Without it, the mod falls back to using Minecraft's own world generator (requires being on a singleplayer world or a server where you are the host). With it, everything runs in native code and works anywhere.
-
-The pre-built Windows DLL is included in releases. To build it yourself:
-
-### Prerequisites
-
-1. **MSYS2** with the UCRT64 gcc toolchain:
-   ```
-   winget install MSYS2.MSYS2
-   ```
-   Then in the **MSYS2 UCRT64** terminal:
-   ```
-   pacman -S mingw-w64-ucrt-x86_64-gcc
-   ```
-
-2. **cubiomes** cloned as a submodule:
-   ```
-   git submodule update --init
-   ```
-
-### Building
-
-Run from the project root in a normal CMD or PowerShell window:
-```
-.\build_natives.bat
-```
-
-This opens a brief MSYS2 build window, compiles `cubiomes.dll`, places it in `src/main/resources/natives/windows/`, then closes automatically.
-
-After building, run the normal Gradle build:
-```
-gradlew build
-```
-
----
-
-## Building the mod
-
-```
-gradlew build
-```
-
-The output jar is in `build/libs/`.
+[MIT](LICENSE.txt)

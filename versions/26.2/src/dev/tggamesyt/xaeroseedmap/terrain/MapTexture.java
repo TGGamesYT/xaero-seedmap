@@ -1,0 +1,52 @@
+package dev.tggamesyt.xaeroseedmap.terrain;
+
+import com.mojang.blaze3d.GpuFormat;
+import com.mojang.blaze3d.textures.GpuTextureView;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.textures.GpuTexture;
+import org.lwjgl.BufferUtils;
+
+import java.nio.ByteBuffer;
+
+/** A texture that is set up like those of Xaero's World Map. */
+public final class MapTexture {
+    private static final ByteBuffer BUFFER = BufferUtils.createByteBuffer(64 * 64 * 4);
+    private static final int[] EMPTY = new int[64 * 64];
+
+    private final GpuTexture texture;
+    public final GpuTextureView view;
+    long lastUsed;
+
+    /** One of 64 x 64 pixels */
+    MapTexture(boolean clear) {
+        this(64, 64);
+        if (clear) upload(EMPTY, 0, 0, 64, 64);
+    }
+
+    MapTexture(int width, int height) {
+        texture = RenderSystem.getDevice().createTexture("Xaero Seed Map", GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING,
+                GpuFormat.RGBA8_UNORM, width, height, 1, 1);
+        view = RenderSystem.getDevice().createTextureView(texture);
+    }
+
+    void upload(int[] colours, int x, int y, int size) {
+        upload(colours, x, y, size, size);
+    }
+
+    /** @param colours width x height pixels in ARGB */
+    void upload(int[] colours, int x, int y, int width, int height) {
+        ByteBuffer buffer = colours.length > 64 * 64 ? BufferUtils.createByteBuffer(width * height * 4) : BUFFER;
+        buffer.clear();
+        for (int i = 0; i < width * height; i++) {
+            int argb = colours[i];
+            buffer.putInt(argb & 0xFF00FF00 | argb << 16 & 0xFF0000 | argb >> 16 & 0xFF);
+        }
+        buffer.flip();
+        RenderSystem.getDevice().createCommandEncoder().writeToTexture(texture, buffer, 0, 0, x, y, width, height);
+    }
+
+    void close() {
+        view.close();
+        texture.close();
+    }
+}

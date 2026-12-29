@@ -1,115 +1,267 @@
+import org.objectweb.asm.ClassReader
+import org.objectweb.asm.ClassWriter
+import org.objectweb.asm.commons.ClassRemapper
+import org.objectweb.asm.commons.Remapper
+import net.fabricmc.mappingio.MappingReader
+import net.fabricmc.mappingio.tree.MemoryMappingTree
+import net.fabricmc.tinyremapper.IMappingProvider
+import net.fabricmc.tinyremapper.OutputConsumerPath
+import net.fabricmc.tinyremapper.TinyRemapper
+import net.fabricmc.tinyremapper.extension.mixin.MixinExtension
+
 plugins {
-    id 'fabric-loom' version '1.11-SNAPSHOT'
-    id 'maven-publish'
+    id 'base'
+    id 'net.fabricmc.fabric-loom' version "${loom_version}" apply false
+    id 'net.fabricmc.fabric-loom-remap' version "${loom_version}" apply false
 }
 
-version = project.mod_version
-group = project.maven_group
+version = mod_version
 
-base {
-    archivesName = project.archives_base_name
-}
+// The folders in versions, oldest first. Each one has only the classes that are different from the version before
+def groups = ['1.20.1', '1.20.4', '1.21.1', '1.21.3', '1.21.4', '1.21.5', '1.21.8', '1.21.10', '1.21.11', '26.1', '26.2', '26.3', '26.4']
 
-loom {
-    splitEnvironmentSourceSets()
-
-    mods {
-        "xaeroseedmap" {
-            sourceSet sourceSets.main
-            sourceSet sourceSets.client
-        }
-    }
-}
-
-fabricApi {
-    configureDataGeneration {
-        client = true
+def modrinth = { repositories ->
+    repositories.maven {
+        url = 'https://api.modrinth.com/maven'
+        content { includeGroup 'maven.modrinth' }
     }
 }
 
 repositories {
-    // Add repositories to retrieve artifacts from in here.
-    // You should only use this when depending on other mods because
-    // Loom adds the essential maven repositories to download Minecraft and libraries from automatically.
-    // See https://docs.gradle.org/current/userguide/declaring_repositories.html
-    // for more information about repositories.
-    maven { url "https://maven.terraformersmc.com/releases" }
+    modrinth(delegate)
 }
 
-dependencies {
-    // To change the versions see the gradle.properties file
-    minecraft "com.mojang:minecraft:${project.minecraft_version}"
-    mappings "net.fabricmc:yarn:${project.yarn_mappings}:v2"
-    modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+subprojects {
+    // Minecraft isn't obfuscated anymore since 26.1
+    def obfuscated = name.startsWith('1.')
+    apply plugin: obfuscated ? 'net.fabricmc.fabric-loom-remap' : 'net.fabricmc.fabric-loom'
 
-    modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
-    modRuntimeOnly files("libs/XaerosWorldMap_1.39.13_Fabric_1.21.8.jar")
-    modCompileOnly files("libs/XaerosWorldMap_1.39.13_Fabric_1.21.8.jar")
-}
+    version = mod_version
 
-processResources {
-    inputs.property "version", project.version
-    inputs.property "minecraft_version", project.minecraft_version
-    inputs.property "loader_version", project.loader_version
-    filteringCharset "UTF-8"
-
-    filesMatching("fabric.mod.json") {
-        expand "version": project.version,
-                "minecraft_version": project.minecraft_version,
-                "loader_version": project.loader_version
-    }
-}
-
-def targetJavaVersion = 21
-tasks.withType(JavaCompile).configureEach {
-    // ensure that the encoding is set to UTF-8, no matter what the system default is
-    // this fixes some edge cases with special characters not displaying correctly
-    // see http://yodaconditions.net/blog/fix-for-java-file-encoding-problems-with-gradle.html
-    // If Javadoc is generated, this must be specified in that task too.
-    it.options.encoding = "UTF-8"
-    if (targetJavaVersion >= 10 || JavaVersion.current().isJava10Compatible()) {
-        it.options.release.set(targetJavaVersion)
-    }
-}
-
-java {
-    def javaVersion = JavaVersion.toVersion(targetJavaVersion)
-    if (JavaVersion.current() < javaVersion) {
-        toolchain.languageVersion = JavaLanguageVersion.of(targetJavaVersion)
-    }
-    // Loom will automatically attach sourcesJar to a RemapSourcesJar task and to the "build" task
-    // if it is present.
-    // If you remove this line, sources will not be generated.
-    withSourcesJar()
-}
-
-jar {
-    from("LICENSE") {
-        rename { "${it}_${project.archivesBaseName}" }
-    }
-}
-
-// Optional task to compile the cubiomes native library on Windows (requires MinGW + JAVA_HOME)
-task buildNatives(type: Exec) {
-    description = 'Compile cubiomes native library for Windows (requires MinGW gcc and cubiomes cloned at project root)'
-    commandLine 'cmd', '/c', 'build_natives.bat'
-    workingDir projectDir
-}
-
-// configure the maven publication
-publishing {
-    publications {
-        create("mavenJava", MavenPublication) {
-            artifactId = project.archives_base_name
-            from components.java
+    repositories {
+        modrinth(delegate)
+        maven {
+            url = 'https://maven.minecraftforge.net'
+            metadataSources { artifact() }
+            content { includeGroup 'de.oceanlabs.mcp' }
         }
     }
 
-    // See https://docs.gradle.org/current/userguide/publishing_maven.html for information on how to set up publishing.
-    repositories {
-        // Add repositories to publish to here.
-        // Notice: This block does NOT have the same function as the block in the top level.
-        // The repositories here will be used for publishing your artifact, not for
-        // retrieving dependencies.
+    configurations {
+        srg
+    }
+
+    // Xaero's library is inside the jar of the World Map and isn't published on its own
+    def xaeroLib = layout.projectDirectory.file(".gradle/xaerolib-${worldmap_version}.jar").asFile
+    def mod = obfuscated ? 'modImplementation' : 'implementation'
+
+    dependencies {
+        minecraft "com.mojang:minecraft:${minecraft_version}"
+        if (obfuscated) {
+            mappings loom.officialMojangMappings()
+            srg "de.oceanlabs.mcp:mcp_config:${minecraft_version}@zip"
+        }
+        // The built jar only depends on Xaero's World Map
+        add(mod, "net.fabricmc:fabric-loader:${fabric_loader_version}")
+        add(obfuscated ? 'modRuntimeOnly' : 'runtimeOnly', "net.fabricmc.fabric-api:fabric-api:${fabric_api_version}")
+        if (!xaeroLib.exists()) {
+            // by the root project, as Loom can't set up the repositories of this one anymore once they were used
+            def worldMap = rootProject.configurations.detachedConfiguration(rootProject.dependencies.create("maven.modrinth:xaeros-world-map:${worldmap_version}"))
+            def inside = zipTree(worldMap.singleFile).matching { include 'META-INF/jars/xaerolib-*.jar' }.singleFile
+            xaeroLib.parentFile.mkdirs()
+            xaeroLib.bytes = inside.bytes
+        }
+        add(mod, "maven.modrinth:xaeros-world-map:${worldmap_version}")
+        add(mod, "maven.modrinth:xaeros-minimap:${minimap_version}")
+        add(mod, files(xaeroLib))
+    }
+
+    // Puts the code for this version together, in a package of its own: xaeroseedmap.v26_4 and xaeroseedmap.mixin.v26_4
+    def pack = 'v' + name.replace('.', '_')
+    def versionSources = tasks.register('versionSources', Sync) {
+        def sources = [:] // the newest file for every path
+        def add = { File dir -> fileTree(dir).visit { if (!it.directory) sources[it.path] = it.file } }
+        add rootProject.file('src/shared/java')
+        for (group in groups.subList(0, groups.indexOf(project.name) + 1)) {
+            def folder = rootProject.file("versions/$group")
+            def properties = new Properties()
+            new File(folder, 'gradle.properties').withInputStream { properties.load(it) }
+            properties.removed?.split(',')?.each { sources.remove("dev/tggamesyt/xaeroseedmap/${it}.java".toString()) }
+            add new File(folder, 'src')
+        }
+        from sources.values()
+        into layout.buildDirectory.dir('versionSources')
+        def paths = sources.collectEntries { path, file -> [file.path, path.replaceFirst('/xaeroseedmap/(mixin/)?', "\$0$pack/")] }
+        eachFile { it.path = paths[it.file.path] }
+        includeEmptyDirs = false
+        filteringCharset = 'UTF-8'
+        filter { it.replaceAll(/dev\.tggamesyt\.xaeroseedmap(\.mixin)?/, "\$0.$pack") }
+    }
+
+    sourceSets.main {
+        java.srcDirs = [rootProject.file('src/main/java'), versionSources]
+        resources.srcDirs = [rootProject.file('src/main/resources')]
+    }
+
+    // A button in IntelliJ that starts the newest version
+    if (name == groups.last()) {
+        loom.runs.named('client') {
+            displayName = "Minecraft $minecraft_version"
+            generateRunConfig = true
+            preferGradleTask = true
+            appendProjectPathToDisplayName = false
+        }
+    }
+
+    java {
+        toolchain.languageVersion = JavaLanguageVersion.of(25)
+    }
+
+    tasks.withType(JavaCompile).configureEach {
+        options.release = 17 // Minecraft before 1.20.5 runs on Java 17
+        options.encoding = 'UTF-8'
+    }
+
+    processResources {
+        def props = [version: mod_version, min: minecraft_min, next: minecraft_next, worldmap: worldmap_min]
+        inputs.properties(props)
+        filesMatching(['fabric.mod.json', 'META-INF/*.toml']) {
+            expand(props)
+        }
     }
 }
+
+/** Gives a jar the names that Forge before 1.20.6 uses at runtime (SRG): those of Mojang for classes, others for the rest. */
+@CacheableTask
+abstract class RemapToSrg extends DefaultTask {
+    @InputFile @PathSensitive(PathSensitivity.NONE)
+    abstract RegularFileProperty getJar()
+    @InputFile @PathSensitive(PathSensitivity.NONE)
+    abstract RegularFileProperty getMojangNames()
+    @InputFiles @PathSensitive(PathSensitivity.NONE)
+    abstract ConfigurableFileCollection getSrgNames()
+    @Classpath
+    abstract ConfigurableFileCollection getClasspath()
+    @OutputFile
+    abstract RegularFileProperty getOutput()
+    @Inject
+    abstract ArchiveOperations getArchives()
+
+    @TaskAction
+    void remap() {
+        def names = new MemoryMappingTree()
+        MappingReader.read(mojangNames.get().asFile.toPath(), names)
+        def srg = new MemoryMappingTree()
+        MappingReader.read(archives.zipTree(srgNames.singleFile).matching { include 'config/joined.tsrg' }.singleFile.toPath(), srg)
+        // both know Minecraft's obfuscated names
+        IMappingProvider provider = { out ->
+            def named = names.getNamespaceId('named')
+            for (other in srg.classes) {
+                def type = names.getClass(other.srcName)
+                def owner = type?.getName(named)
+                if (owner == null) continue
+                // a name that isn't obfuscated is missing in Mojang's names, but Forge renames it too
+                for (method in other.methods) {
+                    def name = type.getMethod(method.srcName, method.srcDesc)?.getName(named) ?: method.srcName
+                    out.acceptMethod(new IMappingProvider.Member(owner, name, names.mapDesc(method.srcDesc, named)), method.getDstName(0))
+                }
+                for (field in other.fields) {
+                    def known = type.getField(field.srcName, null)
+                    if (known) out.acceptField(new IMappingProvider.Member(owner, known.getName(named), known.getDesc(named)), field.getDstName(0))
+                }
+            }
+        }
+        def remapper = TinyRemapper.newRemapper().withMappings(provider).extension(new MixinExtension()).build()
+        def target = output.get().asFile
+        target.delete()
+        try (def consumer = new OutputConsumerPath.Builder(target.toPath()).build()) {
+            remapper.readInputs(jar.get().asFile.toPath())
+            remapper.readClassPath(classpath.files*.toPath() as java.nio.file.Path[])
+            remapper.apply(consumer)
+        } finally {
+            remapper.finish()
+        }
+    }
+}
+
+/** Copies the code of a jar into another package below that of its version. */
+@CacheableTask
+abstract class CopyClasses extends DefaultTask {
+    @InputFile @PathSensitive(PathSensitivity.NONE)
+    abstract RegularFileProperty getJar()
+    @OutputDirectory
+    abstract DirectoryProperty getOutput()
+    @Input
+    abstract Property<String> getPackageName()
+    @Inject
+    abstract FileSystemOperations getFiles()
+    @Inject
+    abstract ArchiveOperations getArchives()
+
+    @TaskAction
+    void copy() {
+        def replacement = '$1' + packageName.get() + '/'
+        def remapper = new Remapper() {
+            String map(String type) { type.replaceFirst('(/xaeroseedmap/(mixin/)?v\\w+/)', replacement) }
+        }
+        def dir = output.get().asFile
+        files.delete { delete(dir) }
+        archives.zipTree(jar).matching { include '**/xaeroseedmap/**/*.class' }.visit { file ->
+            if (file.directory) return
+            def reader = new ClassReader(file.file.bytes)
+            def name = remapper.map(reader.className)
+            if (name == reader.className) return // MixinSelector
+            def writer = new ClassWriter(0)
+            reader.accept(new ClassRemapper(writer, remapper), 0)
+            def target = new File(dir, name + '.class')
+            target.parentFile.mkdirs()
+            target.bytes = writer.toByteArray()
+        }
+    }
+}
+
+// One jar for all versions of Minecraft and for Fabric, Forge and NeoForge.
+// Minecraft's code has different names at runtime. NeoForge, Forge since 1.20.6 and everything since 26.1 use Mojang's,
+// which the mod is compiled with. There are copies of the mod for the others:
+// - fabric: the names of Fabric before 26.1 (intermediary), made by Loom
+// - srg: the names of Forge before 1.20.6
+def mergedJar = tasks.register('mergedJar', Jar) {
+    archiveFileName = "xaeroseedmap-${mod_version}.jar"
+    destinationDirectory = layout.buildDirectory.dir('libs')
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE // Every version has the files of src/main
+    from 'LICENSE.txt'
+    manifest.attributes(
+        'MixinConfigs': 'xaeroseedmap.mixins.json', // read by Forge
+        'Fabric-Loom-Mixin-Remap-Type': 'static' // read by Fabric tools
+    )
+}
+
+subprojects { group ->
+    mergedJar.configure { from group.sourceSets.main.output }
+
+    if (group.name.startsWith('1.')) {
+        def fabric = group.tasks.register('fabricClasses', CopyClasses) {
+            jar = group.tasks.named('remapJar').flatMap { it.archiveFile }
+            packageName = 'fabric'
+            output = group.layout.buildDirectory.dir('fabricClasses')
+        }
+        mergedJar.configure { from fabric }
+    }
+    if (group.name.startsWith('1.20.')) {
+        def remap = group.tasks.register('remapToSrg', RemapToSrg) {
+            jar = group.tasks.named('jar').flatMap { it.archiveFile }
+            mojangNames = group.provider { group.layout.projectDirectory.file(group.loom.mappingConfiguration.tinyMappings.toString()) }
+            srgNames.from group.configurations.srg
+            classpath.from group.sourceSets.main.compileClasspath
+            output = group.layout.buildDirectory.file('srg.jar')
+        }
+        def srg = group.tasks.register('srgClasses', CopyClasses) {
+            jar = remap.flatMap { it.output }
+            packageName = 'srg'
+            output = group.layout.buildDirectory.dir('srgClasses')
+        }
+        mergedJar.configure { from srg }
+    }
+}
+
+assemble.dependsOn mergedJar

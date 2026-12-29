@@ -1,0 +1,32 @@
+modLoader = "lowcodefml"
+loaderVersion = "[1,)"
+license = "MIT"
+clientSideOnly = true
+
+[[mods]]
+modId = "xaeroseedmap"
+version = "${version}"
+displayName = "Xaero Seed Map"
+authors = "tggamesyt"
+description = "Fills the unexplored parts of Xaero's World Map and Minimap with the terrain and structures of the seed"
+
+[[dependencies.xaeroseedmap]]
+modId = "minecraft"
+mandatory = true
+versionRange = "[${min},${next})"
+ordering = "NONE"
+side = "CLIENT"
+
+[[dependencies.xaeroseedmap]]
+modId = "xaeroworldmap"
+mandatory = true
+versionRange = "[${worldmap},)"
+ordering = "AFTER"
+side = "CLIENT"
+
+[[dependencies.xaeroseedmap]]
+modId = "xaerominimap"
+mandatory = false
+versionRange = "[0,)"
+ordering = "AFTER"
+side = "CLIENT"

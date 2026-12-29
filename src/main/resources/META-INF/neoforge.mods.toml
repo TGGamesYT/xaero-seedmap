@@ -1,0 +1,34 @@
+modLoader = "javafml"
+loaderVersion = "[1,)"
+license = "MIT"
+
+[[mods]]
+modId = "xaeroseedmap"
+version = "${version}"
+displayName = "Xaero Seed Map"
+authors = "tggamesyt"
+description = "Fills the unexplored parts of Xaero's World Map and Minimap with the terrain and structures of the seed"
+
+[[mixins]]
+config = "xaeroseedmap.mixins.json"
+
+[[dependencies.xaeroseedmap]]
+modId = "minecraft"
+type = "required"
+versionRange = "[${min},${next})"
+ordering = "NONE"
+side = "CLIENT"
+
+[[dependencies.xaeroseedmap]]
+modId = "xaeroworldmap"
+type = "required"
+versionRange = "[${worldmap},)"
+ordering = "AFTER"
+side = "CLIENT"
+
+[[dependencies.xaeroseedmap]]
+modId = "xaerominimap"
+type = "optional"
+versionRange = "[0,)"
+ordering = "AFTER"
+side = "CLIENT"

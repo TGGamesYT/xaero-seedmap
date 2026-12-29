@@ -1,9 +1,21 @@
 pluginManagement {
     repositories {
-        maven {
-            name = 'Fabric'
-            url = 'https://maven.fabricmc.net/'
-        }
+        maven { url = 'https://maven.fabricmc.net/' }
         gradlePluginPortal()
     }
+}
+
+rootProject.name = 'xaeroseedmap'
+
+// Without this, Gradle would start the runClient of every version, one after the other.
+// For an older version: ./gradlew :1.21.11:runClient
+def tasks = gradle.startParameter.taskNames.collect { it in ['runClient', ':runClient'] ? ':26.4:runClient' : it }
+if (tasks != gradle.startParameter.taskNames) gradle.startParameter.taskNames = tasks
+
+// Every folder in versions is a group of Minecraft versions. To start the game, only the one of that version is needed
+def onlyRuns = tasks && tasks.every { it ==~ /:[\d.]+:runClient/ }
+file('versions').eachDir {
+    if (onlyRuns && !tasks.contains(":$it.name:runClient".toString())) return
+    include it.name
+    project(":$it.name").projectDir = it
 }
